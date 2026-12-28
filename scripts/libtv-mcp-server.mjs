@@ -21,8 +21,10 @@ import { buildCanvasUrl, loadConfig } from '../lib/config.mjs'
 import {
   LIBTV_CLI_INSTALL_CMD,
   LIBTV_CLI_INSTALL_PS1,
+  attachCanvasDownstreamLinks,
   inferUploadTypeFromPath,
   isCliMissingError,
+  normalizeNodeToCanvasNode,
   normalizeNodeToStudioItem,
   normalizeProjectsList,
   normalizeRunResultToStudioPayload,
@@ -110,18 +112,19 @@ export const LIBTV_MCP_TOOLS = [
   },
   {
     name: 'libtv_read_project',
-    description: 'Read a LibTV canvas and return its generated video/image outputs (with direct media URLs for PocketAgents 16:9 gallery playback).',
+    description: 'Read a LibTV canvas and return its full node graph (video, image, audio, text, script, storyboard, groups, prompts, models, upstream/downstream links) plus generated video/image outputs for PocketAgents Studio.',
     inputSchema: {
       type: 'object',
       properties: {
         project_id: { type: 'string', description: 'Canvas UUID (auto-resolved if omitted).' },
+        bind_cwd: { type: 'boolean', description: 'When true and project_id is provided, bind this canvas to cwd via `libtv project use` first (default false).' },
         group: { type: 'string', description: 'Optional group ID or display name.' },
         node_ids: {
           type: 'array',
           items: { type: 'string' },
           description: 'Optional specific node keys/names to inspect.',
         },
-        limit: { type: 'integer', description: 'Maximum recent generated media nodes to return (default 6, max 12).' },
+        limit: { type: 'integer', description: 'Maximum nodes to hydrate with full prompt/model/media metadata (default 12, max 20).' },
       },
     },
   },
@@ -264,17 +267,35 @@ function uniqueNodeName(prefix = '节点') {
   return `${prefix}-${stamp}`
 }
 
-async function hydrateNodes(nodeEntries = [], projectId, { asAsset = false, runner = runLibtvCli, env = process.env, cwd = process.cwd() } = {}) {
+async function hydrateNodes(nodeEntries = [], projectId, { asAsset = false, includeCanvas = false, groupByNodeId = null, runner = runLibtvCli, env = process.env, cwd = process.cwd() } = {}) {
   const items = []
+  const canvasNodes = []
   for (const n of nodeEntries) {
     const key = String(n?.id || n?.nodeKey || '').trim()
     if (!key) continue
+    const gName = groupByNodeId?.get(key) || n?.groupName || ''
     const det = await runner(['node', '-p', projectId, key], { cwd, env, timeoutMs: 20_000 })
-    if (!det.ok || !det.data) continue
-    const norm = normalizeNodeToStudioItem(det.data, { asAsset, projectId })
+    if (!det.ok || !det.data) {
+      if (includeCanvas) {
+        canvasNodes.push({
+          node_id: key,
+          name: String(n?.name || key),
+          type: String(n?.type || 'asset').toLowerCase(),
+          status: 'ready',
+          ...(gName ? { group: gName } : {}),
+          project_id: projectId,
+        })
+      }
+      continue
+    }
+    const norm = normalizeNodeToStudioItem(det.data, { asAsset, projectId, groupName: gName })
     if (norm) items.push(norm)
+    if (includeCanvas) {
+      const cn = normalizeNodeToCanvasNode(det.data, { groupName: gName, projectId })
+      if (cn) canvasNodes.push(cn)
+    }
   }
-  return items
+  return includeCanvas ? { items, canvasNodes: attachCanvasDownstreamLinks(canvasNodes) } : items
 }
 
 export async function dispatchToolCall(toolName, rawArgs = {}, deps = {}) {
@@ -410,6 +431,10 @@ export async function dispatchToolCall(toolName, rawArgs = {}, deps = {}) {
     const projectId = resolved.projectUuid
     const isAssetMode = toolName === 'libtv_list_assets'
 
+    if (!isAssetMode && args.bind_cwd && args.project_id) {
+      await runner(['project', 'use', projectId], { cwd, env, timeoutMs: 15_000 }).catch(() => {})
+    }
+
     if (!isAssetMode && Array.isArray(args.node_ids) && args.node_ids.length > 0) {
       const targetNodes = []
       for (const rawId of args.node_ids.slice(0, 12)) {
@@ -417,7 +442,7 @@ export async function dispatchToolCall(toolName, rawArgs = {}, deps = {}) {
         if (!idCheck.ok) return { ok: false, tool: toolName, status: 'error', error: idCheck.error }
         targetNodes.push({ id: idCheck.value })
       }
-      const items = await hydrateNodes(targetNodes, projectId, { asAsset: false, runner, env, cwd })
+      const { items, canvasNodes } = await hydrateNodes(targetNodes, projectId, { asAsset: false, includeCanvas: true, runner, env, cwd })
       return {
         ok: true,
         tool: toolName,
@@ -426,6 +451,7 @@ export async function dispatchToolCall(toolName, rawArgs = {}, deps = {}) {
         project_url: buildCanvasUrl(projectId),
         count: items.length,
         items,
+        canvas_nodes: canvasNodes,
         summary: `已拉取画布 ${projectId.slice(0, 8)} 的 ${items.length} 个指定节点。`,
       }
     }
@@ -440,33 +466,102 @@ export async function dispatchToolCall(toolName, rawArgs = {}, deps = {}) {
     if (!listRes.ok) return { ok: false, tool: toolName, status: 'error', error: listRes.error }
 
     const rawNodes = Array.isArray(listRes.data?.nodes) ? listRes.data.nodes : []
-    const allowedTypes = Array.isArray(args.media_types) && args.media_types.length > 0
-      ? new Set(args.media_types.map(t => String(t).toLowerCase()))
-      : new Set(isAssetMode ? ['image', 'video'] : ['video', 'image'])
-    const filtered = rawNodes.filter(n => allowedTypes.has(String(n?.type || '').toLowerCase()))
-    // Prioritize videos first when reading outputs, and most recent nodes (end of list)
-    const ordered = isAssetMode
-      ? filtered
-      : [...filtered.filter(n => n.type === 'video'), ...filtered.filter(n => n.type !== 'video')]
-    const limit = Math.min(isAssetMode ? 16 : 12, Math.max(1, Number(args.limit) || (isAssetMode ? 10 : 6)))
-    const picked = ordered.slice(0, limit)
-    const items = await hydrateNodes(picked, projectId, { asAsset: isAssetMode, runner, env, cwd })
-    const usable = isAssetMode
-      ? items.filter(it => Boolean(it.thumbnail_url || (it.width && it.width > 0)))
-      : items.filter(it => Boolean(it.media_url))
+    let projectName = ''
+    const groupsOut = []
+    const groupByNodeId = new Map()
+    if (!isAssetMode) {
+      const grpRes = await runner(['group', 'list', '-p', projectId], { cwd, env, timeoutMs: 15_000 }).catch(() => null)
+      if (grpRes?.ok && Array.isArray(grpRes.data?.groups)) {
+        for (const g of grpRes.data.groups.slice(0, 12)) {
+          if (!g || typeof g !== 'object') continue
+          const gid = String(g.id || g.groupId || g.nodeKey || '').trim()
+          const gname = String(g.name || g.title || gid).trim()
+          const memberIds = Array.isArray(g.nodeIds || g.nodes) ? (g.nodeIds || g.nodes) : []
+          for (const mid of memberIds) {
+            const k = typeof mid === 'string' ? mid : String(mid?.id || mid?.nodeKey || '')
+            if (k) groupByNodeId.set(k, gname)
+          }
+          if (gid || gname) {
+            groupsOut.push({
+              group_id: gid || gname,
+              name: gname,
+              count: Number(g.count || memberIds.length || 0),
+            })
+          }
+        }
+      }
+      const pListRes = await runner(['project', 'list', '-s', '12'], { cwd, env, timeoutMs: 15_000 }).catch(() => null)
+      if (pListRes?.ok && Array.isArray(pListRes.data?.projectMetaList)) {
+        const hit = pListRes.data.projectMetaList.find(p => p && String(p.uuid) === projectId)
+        if (hit?.name) projectName = String(hit.name).trim()
+      }
+    }
+
+    if (isAssetMode) {
+      const allowedTypes = Array.isArray(args.media_types) && args.media_types.length > 0
+        ? new Set(args.media_types.map(t => String(t).toLowerCase()))
+        : new Set(['image', 'video'])
+      const filtered = rawNodes.filter(n => allowedTypes.has(String(n?.type || '').toLowerCase()))
+      const limit = Math.min(16, Math.max(1, Number(args.limit) || 10))
+      const items = await hydrateNodes(filtered.slice(0, limit), projectId, { asAsset: true, runner, env, cwd })
+      const usable = items.filter(it => Boolean(it.thumbnail_url || (it.width && it.width > 0)))
+      return {
+        ok: true,
+        tool: toolName,
+        status: usable.length > 0 ? 'ok' : 'empty',
+        project_id: projectId,
+        project_url: buildCanvasUrl(projectId),
+        count: usable.length,
+        total: filtered.length,
+        items: usable,
+        summary: `已同步画布 ${projectId.slice(0, 8)} 的 ${usable.length} 项参考素材（画布共 ${filtered.length} 个媒体节点）。`,
+      }
+    }
+
+    // Full canvas read: hydrate all node types (video, image, audio, text, script, storyboard)
+    const prioritized = [
+      ...rawNodes.filter(n => n?.type === 'video'),
+      ...rawNodes.filter(n => n?.type === 'image'),
+      ...rawNodes.filter(n => n?.type !== 'video' && n?.type !== 'image'),
+    ]
+    const limit = Math.min(20, Math.max(1, Number(args.limit) || 12))
+    const { items: hydratedItems, canvasNodes } = await hydrateNodes(prioritized.slice(0, limit), projectId, {
+      asAsset: false,
+      includeCanvas: true,
+      groupByNodeId,
+      runner,
+      env,
+      cwd,
+    })
+    // Include any unhydrated overflow nodes as lightweight stubs so total node count matches reality
+    const hydratedIds = new Set(canvasNodes.map(n => n.node_id))
+    for (const extra of prioritized.slice(limit, 32)) {
+      const id = String(extra?.id || extra?.nodeKey || '').trim()
+      if (!id || hydratedIds.has(id)) continue
+      canvasNodes.push({
+        node_id: id,
+        name: String(extra?.name || id),
+        type: String(extra?.type || 'asset').toLowerCase(),
+        status: 'ready',
+        ...(groupByNodeId.get(id) ? { group: groupByNodeId.get(id) } : {}),
+        project_id: projectId,
+      })
+    }
+    const playableMedia = hydratedItems.filter(it => Boolean(it.media_url))
 
     return {
       ok: true,
       tool: toolName,
-      status: usable.length > 0 ? (isAssetMode ? 'ok' : 'succeeded') : 'empty',
+      status: playableMedia.length > 0 ? 'succeeded' : (canvasNodes.length > 0 ? 'ok' : 'empty'),
       project_id: projectId,
+      ...(projectName ? { project_name: projectName } : {}),
       project_url: buildCanvasUrl(projectId),
-      count: usable.length,
-      total: filtered.length,
-      items: usable,
-      summary: isAssetMode
-        ? `已同步画布 ${projectId.slice(0, 8)} 的 ${usable.length} 项参考素材（画布共 ${filtered.length} 个媒体节点）。`
-        : `已拉取画布 ${projectId.slice(0, 8)} 的 ${usable.length} 项成品媒体（支持 16:9 预览与一键升级）。`,
+      count: playableMedia.length,
+      total: rawNodes.length,
+      items: playableMedia,
+      canvas_nodes: canvasNodes,
+      ...(groupsOut.length > 0 ? { groups: groupsOut } : {}),
+      summary: `已同步画布${projectName ? `「${projectName}」` : ` ${projectId.slice(0, 8)}`}：共 ${rawNodes.length} 个节点（${playableMedia.length} 项成品媒体${groupsOut.length ? ` · ${groupsOut.length} 个分组` : ''}）。`,
     }
   }
 

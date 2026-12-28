@@ -552,3 +552,103 @@ test('libtv_status distinguishes cli_missing vs login_required and libtv_login h
   assert.equal(again.status, 'already_logged_in')
   assert.equal(loginCalls, 1)
 })
+
+test('libtv_read_project returns full canvas_nodes (video/image/text), groups, upstream/downstream links, and bind_cwd', async () => {
+  const seenCalls = []
+  const canvasRunner = async args => {
+    seenCalls.push(args)
+    if (args[0] === 'project' && args[1] === 'use') return { ok: true, data: {} }
+    if (args[0] === 'node' && args[1] === 'list') {
+      return {
+        ok: true,
+        data: {
+          nodes: [
+            { id: 't-script-1', type: 'text', name: '分镜脚本' },
+            { id: 'i-hero-1', type: 'image', name: '雨夜剑客' },
+            { id: 'v-shot-1', type: 'video', name: '拔剑镜头' },
+          ],
+        },
+      }
+    }
+    if (args[0] === 'group' && args[1] === 'list') {
+      return {
+        ok: true,
+        data: {
+          groups: [{ id: 'g-act1', name: '第一幕', nodeIds: ['t-script-1', 'i-hero-1', 'v-shot-1'] }],
+        },
+      }
+    }
+    if (args[0] === 'project' && args[1] === 'list') {
+      return {
+        ok: true,
+        data: { projectMetaList: [{ uuid: '66c6520014274567922ac71e22c851fb', name: '雨夜古巷测试画布' }] },
+      }
+    }
+    if (args[0] === 'node' && args[1] === '-p') {
+      const key = args[3]
+      if (key === 't-script-1') {
+        return { ok: true, data: { nodeKey: key, nodeType: 'text', name: '分镜脚本', data: { type: 'text', text: '第一镜：雨夜古巷背影' } } }
+      }
+      if (key === 'i-hero-1') {
+        return {
+          ok: true,
+          data: {
+            nodeKey: key,
+            nodeType: 'image',
+            name: '雨夜剑客',
+            data: {
+              type: 'image',
+              url: ['https://cdn.example/hero.png'],
+              params: { prompt: '参考 {{Node "分镜脚本"}} 生成雨夜剑客', model: 'Lib Image 2.6 Pro', settings: { ratio: '16:9', resolution: '2K' } },
+              taskInfo: { status: 2 },
+              resourceMeta: { items: [{ width: 2048, height: 1152 }] },
+            },
+          },
+        }
+      }
+      if (key === 'v-shot-1') {
+        return {
+          ok: true,
+          data: {
+            nodeKey: key,
+            nodeType: 'video',
+            name: '拔剑镜头',
+            data: {
+              type: 'video',
+              url: ['https://cdn.example/shot.mp4'],
+              params: { prompt: '参考 {{Node "雨夜剑客"}} 缓缓拔剑', model: 'Seedance 2.6 Flash', settings: { ratio: '16:9', resolution: '720p', duration: 5 } },
+              taskInfo: { status: 2 },
+            },
+          },
+        }
+      }
+    }
+    return { ok: true, data: {} }
+  }
+
+  const out = await dispatchToolCall('libtv_read_project', {
+    project_id: '66c6520014274567922ac71e22c851fb',
+    bind_cwd: true,
+  }, { runner: canvasRunner })
+
+  assert.equal(out.ok, true)
+  assert.equal(out.project_name, '雨夜古巷测试画布')
+  assert.equal(out.groups.length, 1)
+  assert.equal(out.groups[0].name, '第一幕')
+  assert.equal(out.canvas_nodes.length, 3)
+  assert.equal(out.items.length, 2, 'only playable video/image media go to items[]')
+  const hero = out.canvas_nodes.find(n => n.node_id === 'i-hero-1')
+  assert.equal(hero.group, '第一幕')
+  assert.equal(hero.model, 'Lib Image 2.6 Pro')
+  assert.equal(hero.resolution, '2K')
+  assert.deepEqual(hero.upstream, ['分镜脚本'])
+  assert.deepEqual(hero.downstream, ['拔剑镜头'])
+  assert.ok(seenCalls.some(a => a[0] === 'project' && a[1] === 'use'), 'bind_cwd=true must run libtv project use')
+
+  // Verify pocketagents-plugin.json declares supportsCanvas, mediaTypes, and subscribes to libtv_list_projects
+  const manifest = JSON.parse(readFileSync(join(REPO_ROOT, 'pocketagents-plugin.json'), 'utf8'))
+  assert.equal(manifest.studioPanel.supportsCanvas, true)
+  const up1080 = manifest.studioPanel.galleryActions.find(a => a.id === 'final_1080p')
+  assert.deepEqual(up1080.mediaTypes, ['video'])
+  assert.ok(manifest.toolSubscriptions.includes('libtv_list_projects'), 'toolSubscriptions must include libtv_list_projects for Canvas Switcher')
+})
