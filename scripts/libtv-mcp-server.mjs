@@ -4,7 +4,7 @@
  *
  * Design goals:
  * 1. Reuses local `~/.libtv/credentials.json` (or `LIBTV_TOKEN`) — zero extra OAuth friction.
- * 2. Exposes 13 crisp, low-token tools instead of 86 heavy remote schemas.
+ * 2. Exposes 14 crisp, low-token tools instead of 86 heavy remote schemas.
  * 3. Normalizes every tool result into PocketAgents' native `pluginToolEvents` telemetry format
  *    (`items[].media_url`, `items[].thumbnail_url`, `items[].asset_id`, `items[].node_id`,
  *     `project_id`, `project_url`, `plan.name`, `applied_params`) so the mobile Studio drawer
@@ -19,12 +19,16 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildCanvasUrl, loadConfig } from '../lib/config.mjs'
 import {
+  LIBTV_CLI_INSTALL_CMD,
+  LIBTV_CLI_INSTALL_PS1,
   inferUploadTypeFromPath,
+  isCliMissingError,
   normalizeNodeToStudioItem,
   normalizeProjectsList,
   normalizeRunResultToStudioPayload,
   normalizeStatusAndAccount,
   resolveProjectUuid,
+  runInteractiveWebLogin,
   runLibtvCli,
   validateDownloadOutDir,
   validateSafeCliToken,
@@ -44,10 +48,22 @@ function readPkgVersion() {
 export const LIBTV_MCP_TOOLS = [
   {
     name: 'libtv_status',
-    description: 'Check LibTV CLI login status, active account nickname, VIP plan tier, and currently bound canvas project.',
+    description: 'Check LibTV CLI installation, login status, active account nickname, VIP plan tier, and currently bound canvas project.',
     inputSchema: {
       type: 'object',
       properties: {},
+    },
+  },
+  {
+    name: 'libtv_login',
+    description: 'Trigger one-time LibTV browser login on the computer and wait for authorization to be saved permanently into ~/.libtv/credentials.json.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        open_browser: { type: 'boolean', description: 'Automatically open the system browser on the host computer (default true).' },
+        wait_seconds: { type: 'integer', description: 'Seconds to wait for the user to finish signing in (default 120, range 15-180).' },
+        force: { type: 'boolean', description: 'Re-authorize even if already logged in (default false).' },
+      },
     },
   },
   {
@@ -263,6 +279,7 @@ async function hydrateNodes(nodeEntries = [], projectId, { asAsset = false, runn
 
 export async function dispatchToolCall(toolName, rawArgs = {}, deps = {}) {
   const runner = deps.runner || runLibtvCli
+  const loginRunner = deps.loginRunner || runInteractiveWebLogin
   const env = deps.env || process.env
   const cwd = deps.cwd || process.cwd()
   const cfg = deps.cfg || loadConfig({ env })
@@ -270,11 +287,80 @@ export async function dispatchToolCall(toolName, rawArgs = {}, deps = {}) {
 
   if (toolName === 'libtv_status') {
     const stRes = await runner(['status'], { cwd, env, timeoutMs: 15_000 })
+    if (!stRes.ok && isCliMissingError(stRes)) {
+      return {
+        ok: false,
+        tool: toolName,
+        status: 'cli_missing',
+        cli_installed: false,
+        install_command: LIBTV_CLI_INSTALL_CMD,
+        install_command_windows: LIBTV_CLI_INSTALL_PS1,
+        next_action: 'install_libtv_cli',
+        summary: `⚠️ 电脑尚未安装官方 libtv CLI。请在征得用户确认后执行安装命令（macOS/Linux: ${LIBTV_CLI_INSTALL_CMD}），安装完成后再调用 libtv_login 弹出浏览器完成一次性登录。`,
+      }
+    }
     let accRes = null
     if (stRes?.data?.auth?.loggedIn) {
       accRes = await runner(['account', 'info'], { cwd, env, timeoutMs: 25_000 })
     }
-    return normalizeStatusAndAccount(stRes?.data || {}, accRes?.ok ? accRes.data : null)
+    return {
+      cli_installed: true,
+      ...normalizeStatusAndAccount(stRes?.data || {}, accRes?.ok ? accRes.data : null),
+    }
+  }
+
+  if (toolName === 'libtv_login') {
+    const stRes = await runner(['status'], { cwd, env, timeoutMs: 15_000 })
+    if (!stRes.ok && isCliMissingError(stRes)) {
+      return {
+        ok: false,
+        tool: toolName,
+        status: 'cli_missing',
+        cli_installed: false,
+        install_command: LIBTV_CLI_INSTALL_CMD,
+        install_command_windows: LIBTV_CLI_INSTALL_PS1,
+        next_action: 'install_libtv_cli',
+        summary: `⚠️ 电脑尚未安装官方 libtv CLI，无法启动登录。请先安装官方 CLI（${LIBTV_CLI_INSTALL_CMD}）后再调用 libtv_login。`,
+      }
+    }
+    if (stRes?.data?.auth?.loggedIn && !args.force) {
+      const accRes = await runner(['account', 'info'], { cwd, env, timeoutMs: 25_000 })
+      const norm = normalizeStatusAndAccount(stRes.data, accRes?.ok ? accRes.data : null)
+      return {
+        ...norm,
+        tool: toolName,
+        status: 'already_logged_in',
+        credentials_path: '~/.libtv/credentials.json',
+        summary: `✅ 当前电脑已登录 LibTV（${norm.account_name || '当前账号'}${norm.plan?.name ? ` · ${norm.plan.name}` : ''}），无需重复授权。`,
+      }
+    }
+    const openBrowser = args.open_browser !== false
+    const waitSeconds = Math.max(15, Math.min(180, Number(args.wait_seconds) || 120))
+    const loginRes = await loginRunner({ openBrowser, waitSeconds, cwd, env })
+    if (!loginRes.ok) {
+      return {
+        ok: false,
+        tool: toolName,
+        status: loginRes.timedOut ? 'login_timeout' : 'error',
+        ...(loginRes.loginUrl ? { login_url: loginRes.loginUrl } : {}),
+        ...(loginRes.alternateLiblibUrl ? { alternate_login_url: loginRes.alternateLiblibUrl } : {}),
+        error: loginRes.error || 'LibTV 登录未完成',
+        summary: loginRes.timedOut
+          ? `⏳ 等待浏览器登录超时（${waitSeconds} 秒）。请确认电脑浏览器窗口后重新调用 libtv_login。`
+          : `❌ LibTV 登录失败：${loginRes.error || '未知错误'}`,
+      }
+    }
+    const afterSt = await runner(['status'], { cwd, env, timeoutMs: 15_000 })
+    const afterAcc = await runner(['account', 'info'], { cwd, env, timeoutMs: 25_000 })
+    const norm = normalizeStatusAndAccount(afterSt?.data || { auth: { loggedIn: true } }, afterAcc?.ok ? afterAcc.data : null)
+    return {
+      ...norm,
+      ok: true,
+      tool: toolName,
+      status: 'logged_in',
+      credentials_path: '~/.libtv/credentials.json',
+      summary: `✅ LibTV 授权登录成功（${norm.account_name || '当前账号'}${norm.plan?.name ? ` · ${norm.plan.name}` : ''}），凭证已永久保存到 ~/.libtv/credentials.json，后续无需重复登录。`,
+    }
   }
 
   if (toolName === 'libtv_list_projects') {
@@ -781,7 +867,7 @@ export async function handleJsonRpcMessage(msg, deps = {}) {
           name: 'libtv-cli-mcp',
           version: readPkgVersion(),
         },
-        instructions: 'LibTV CLI MCP bridge: always verify login/canvas with libtv_status before mutating, confirm model parameters via libtv_get_model, upload local files natively with libtv_upload_media, and never pass run=true on paid image/video renders until the user explicitly confirms.',
+        instructions: 'LibTV CLI MCP bridge: always check libtv_status first. If status is cli_missing, ask user confirmation to install official libtv CLI; if status is login_required, call libtv_login to pop up one-time browser auth on the host computer. Confirm model parameters via libtv_get_model, upload local files natively with libtv_upload_media, and never pass run=true on paid image/video renders until the user explicitly confirms.',
       },
     }
   }

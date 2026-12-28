@@ -1,6 +1,6 @@
 {
   "name": "pocketagents-plugin-libtv",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "license": "MIT",
   "description": "PocketAgents Creative & Media plugin for LibTV Studio — mobile parameter/asset/gallery Studio drawer, zero-dependency LibTV CLI MCP bridge, native image/MP4/audio upload, and Seedance 2.6/2.5 + Kling 4.5 production workflows for Antigravity, Claude Code & Codex.",

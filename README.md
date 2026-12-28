@@ -11,7 +11,7 @@
 
 - **Native image / MP4 / audio upload (no Chrome required)**: Wraps the official `~/.libtv/libtv` CLI (`v1.2.2+`), uploading local images, MP4/MOV reference videos, and audio straight into LibTV canvases as reusable resource nodes.
 - **Zero-change PocketAgents Studio telemetry**: Normalizes LibTV CLI JSON into PocketAgents' native `pluginToolEvents` schema (`items[].media_url`, `thumbnail_url`, `asset_id`, `node_id`, `project_url`, `plan.name`), immediately lighting up the mobile 2-column reference asset picker, 16:9 inline video player, and 1-tap `1080p` / `4K` / `Topaz HD` actions.
-- **13 crisp MCP tools (low token overhead)**: Reuses `~/.libtv/credentials.json` across machines without repetitive OAuth popups or loading 86 heavy remote tool schemas into context.
+- **14 crisp MCP tools (low token overhead)**: Includes `libtv_login` for one-tap browser authorization plus install-time read-only prerequisite checks in PocketAgents (`prerequisites`), reusing `~/.libtv/credentials.json` across machines without loading 86 heavy remote schemas into context.
 - **Real flagship model presets**: Pre-configured for `Seedance 2.6 Flash`, `Seedance 2.6 (4K)`, `Seedance 2.5 Draft`, `Seedance 2.5`, `Kling 4.5 Preview`, `Lib Image 2.6 Pro`, and `Seedream 5.5`.
 
 ---

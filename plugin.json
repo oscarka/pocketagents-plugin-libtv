@@ -1,7 +1,7 @@
 {
   "name": "libtv",
   "displayName": "LibTV Studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "PocketAgents plugin for LibTV Studio — bundles a zero-dependency LibTV CLI MCP bridge, native image/MP4/audio upload, Seedance 2.6 & Kling 4.5 workflows, and the PocketAgents mobile Studio drawer.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

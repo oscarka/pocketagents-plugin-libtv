@@ -53,6 +53,9 @@ test('manifests parse cleanly and declare valid studioPanel & hostComponents', (
   assert.equal(pa.studioPanel.uploadTargets.length, 3)
   assert.equal(pa.studioPanel.quickActions.length, 4)
   assert.equal(pa.studioPanel.galleryActions.length, 4)
+  assert.equal(pa.prerequisites.length, 2)
+  assert.deepEqual(pa.prerequisites.map(p => p.id), ['libtv_cli', 'libtv_auth'])
+  assert.ok(pa.toolSubscriptions.includes('libtv_login'))
   assert.ok(pa.toolSubscriptions.includes('libtv_read_project'))
   assert.ok(pa.toolSubscriptions.includes('libtv_list_assets'))
   assert.ok(!pa.toolSubscriptions.includes('libtv_search_models'))
@@ -346,7 +349,7 @@ test('MCP JSON-RPC handler & stdio process support NDJSON initialize + tools/lis
   })
   assert.equal(replies[0].id, 1)
   assert.equal(replies[1].id, 2)
-  assert.equal(replies[1].result.tools.length, 13)
+  assert.equal(replies[1].result.tools.length, 14)
 })
 
 test('panel-logic & HTTP panel server conform to PocketAgents External Plugin v1.1 protocol', async () => {
@@ -495,4 +498,57 @@ test('security hardening blocks sensitive/non-media uploads, CLI flag injection,
   } finally {
     srv.close()
   }
+})
+
+test('libtv_status distinguishes cli_missing vs login_required and libtv_login handles one-time browser auth', async () => {
+  const missingRunner = async () => ({ ok: false, code: 'ENOENT', error: 'spawn libtv ENOENT' })
+  const stMissing = await dispatchToolCall('libtv_status', {}, { runner: missingRunner })
+  assert.equal(stMissing.ok, false)
+  assert.equal(stMissing.status, 'cli_missing')
+  assert.equal(stMissing.cli_installed, false)
+  assert.match(stMissing.install_command, /install-libtv-cli\.sh/)
+
+  const loginMissing = await dispatchToolCall('libtv_login', {}, { runner: missingRunner })
+  assert.equal(loginMissing.ok, false)
+  assert.equal(loginMissing.status, 'cli_missing')
+
+  let loggedIn = false
+  let loginCalls = 0
+  const statefulRunner = async args => {
+    if (args[0] === 'status') {
+      return { ok: true, data: { cliVersion: '1.2.2', auth: { loggedIn } } }
+    }
+    if (args[0] === 'account' && args[1] === 'info') {
+      return {
+        ok: true,
+        data: {
+          user: { nickname: 'Creator' },
+          activeAccount: { accountId: 100001, memberAccount: { memberName: 'VIP Plan', effective: true } },
+        },
+      }
+    }
+    return { ok: true, data: {} }
+  }
+  const mockLoginRunner = async () => {
+    loginCalls += 1
+    loggedIn = true
+    return { ok: true, code: 0, loginUrl: 'https://www.libtv.com/zh?callback_url=http://127.0.0.1:9999/callback' }
+  }
+
+  const stUnauth = await dispatchToolCall('libtv_status', {}, { runner: statefulRunner })
+  assert.equal(stUnauth.ok, false)
+  assert.equal(stUnauth.status, 'login_required')
+  assert.equal(stUnauth.next_action, 'call_libtv_login')
+
+  const loginRes = await dispatchToolCall('libtv_login', {}, { runner: statefulRunner, loginRunner: mockLoginRunner })
+  assert.equal(loginRes.ok, true)
+  assert.equal(loginRes.status, 'logged_in')
+  assert.equal(loginRes.account_name, 'Creator')
+  assert.equal(loginCalls, 1)
+
+  // Calling libtv_login again short-circuits without popping another browser
+  const again = await dispatchToolCall('libtv_login', {}, { runner: statefulRunner, loginRunner: mockLoginRunner })
+  assert.equal(again.ok, true)
+  assert.equal(again.status, 'already_logged_in')
+  assert.equal(loginCalls, 1)
 })

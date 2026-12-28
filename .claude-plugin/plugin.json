@@ -1,6 +1,6 @@
 {
   "name": "pocketagents-plugin-libtv",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "PocketAgents plugin for LibTV Studio (also works with Claude Code, Antigravity & Codex) — zero-dependency LibTV CLI MCP bridge + native MP4/image upload + Seedance 2.6 / Kling 4.5 production SOP.",
   "author": {
     "name": "oscarka",

@@ -1,6 +1,6 @@
 {
   "name": "pocketagents-plugin-libtv",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "PocketAgents plugin for LibTV Studio — zero-dependency LibTV CLI MCP bridge + native image/MP4/audio upload + PocketAgents mobile studio panel.",
   "author": {
     "name": "oscarka",

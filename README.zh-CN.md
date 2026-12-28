@@ -10,7 +10,7 @@
 ## 核心特性
 
 - **手机图片 / MP4 / 音频原生直传画布（告别隔离 Chrome）**：基于官方 `~/.libtv/libtv` CLI，一行直传参考图、MP4 参考视频与音频到目标画布生成可连线资源节点。
-- **零改 PocketAgents 主仓，开箱点亮手机 Studio**：13 个精炼 MCP 工具自动把 LibTV CLI 输出标准化为 PocketAgents 原生遥测结构，手机端自动呈现 **2 列参考素材卡片、16:9 成片内联视频播放器、一键样片升 1080p/4K、Topaz 超分与无水印下载**。
+- **零改 PocketAgents 主仓，开箱点亮手机 Studio**：14 个精炼 MCP 工具 + 安装时只读环境体检（自动检测是否已装 `libtv` CLI 与是否已登录，支持一键在电脑弹出浏览器完成一次性授权并永久保存），手机端自动呈现 **2 列参考素材卡片、16:9 成片内联视频播放器、一键样片升 1080p/4K、Topaz 超分与无水印下载**。
 - **一次登录多机共享，低上下文开销**：直接复用 `~/.libtv/credentials.json`，免 86 个远端工具塞爆上下文。
 - **同步最新线上旗舰模型**：内置 `Seedance 2.6 Flash`、`Seedance 2.6 (4K)`、`Seedance 2.5 样片/正式版`、`Kling 4.5 Preview`、`Lib Image 2.6 Pro`、`Seedream 5.5` 等参数选型。
 

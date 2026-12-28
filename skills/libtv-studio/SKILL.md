@@ -25,7 +25,9 @@ Operate LibTV end-to-end with **native image/MP4/audio upload (zero Chrome neede
 
 ## 2. Pre-Flight Checks & Mandatory Confirmation Guardrail
 
-1. Call `libtv_status` first if login or active canvas is unknown. If `status === "login_required"`, STOP and instruct the user to run `libtv login web --open` once.
+1. Call `libtv_status` first if login or active canvas is unknown:
+   - If `status === "cli_missing"`, report the official install command (`curl -fsSL https://liblibai-web-static.liblib.cloud/cli/latest/install-libtv-cli.sh | bash` on macOS/Linux) and offer to run it after user confirmation.
+   - If `status === "login_required"`, call `libtv_login(open_browser=true)` to automatically open the LibTV browser sign-in page on the host computer and persist credentials into `~/.libtv/credentials.json` permanently.
 2. Before calling `libtv_create_image` or `libtv_create_video` with `run: true`:
    - Call `libtv_get_model(model=...)` to verify exact supported `resolution`, `ratio`, `duration`, `enableSound`, and `modeType`.
    - Note that LibTV CLI/MCP does not expose a live point-balance or pre-submit credit estimator; instead, clearly report the **target canvas, VIP plan, model, resolution, aspect ratio, duration, audio toggle, and bound reference nodes**.

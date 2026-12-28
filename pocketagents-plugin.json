@@ -4,13 +4,14 @@
   "name": "LibTV Studio",
   "shortLabel": "📺 LibTV",
   "icon": "📺",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "oscarka",
   "homepage": "https://github.com/oscarka/pocketagents-plugin-libtv",
   "repository": "https://github.com/oscarka/pocketagents-plugin-libtv",
   "description": "手机端 LibTV 可视化创作工作台：Seedance 2.6/2.5 与 Kling 4.5 参数选型、手机图片/MP4/音频原生直传画布、16:9 成片预览、样片升 1080p/4K 与 Topaz 超分，通过零依赖 CLI MCP 桥自动复用本机登录态。",
   "toolSubscriptions": [
     "libtv_status",
+    "libtv_login",
     "libtv_create_project",
     "libtv_read_project",
     "libtv_list_assets",
@@ -30,7 +31,38 @@
       "id": "libtv-cli-mcp-bridge",
       "name": "LibTV CLI 零依赖本地 MCP 桥接组件",
       "entry": "scripts/libtv-mcp-server.mjs",
-      "purpose": "封装官方 ~/.libtv/libtv CLI 为 13 个精炼 MCP 工具（原生图片/MP4/音频上传、生图、生视频、样片转正片、Topaz 超分），直接复用本机 ~/.libtv/credentials.json 并输出 PocketAgents 原生遥测结构"
+      "purpose": "封装官方 ~/.libtv/libtv CLI 为 14 个精炼 MCP 工具（一键弹浏览器授权、原生图片/MP4/音频上传、生图、生视频、样片转正片、Topaz 超分），自动复用本机 ~/.libtv/credentials.json 并输出 PocketAgents 原生遥测结构"
+    }
+  ],
+  "prerequisites": [
+    {
+      "id": "libtv_cli",
+      "kind": "binary",
+      "label": "LibTV 官方 CLI",
+      "binary": "libtv",
+      "paths": [
+        "~/.libtv/libtv",
+        "~/.libtv/libtv.exe",
+        "/usr/local/bin/libtv",
+        "/opt/homebrew/bin/libtv"
+      ],
+      "missingHint": "电脑尚未安装官方 libtv 小工具，需先安装一次才能直传素材和生图/生视频。",
+      "fixLabel": "⚡ 引导安装 LibTV CLI",
+      "fixPrompt": "请先调用 libtv_status 检查本机环境；如果尚未安装官方 libtv CLI，请征得我确认后帮我执行官方安装命令并验证版本，完成后顺便调用 libtv_login 帮我登录。"
+    },
+    {
+      "id": "libtv_auth",
+      "kind": "file",
+      "label": "LibTV 账号登录态",
+      "paths": [
+        "~/.libtv/credentials.json"
+      ],
+      "envVars": [
+        "LIBTV_TOKEN"
+      ],
+      "missingHint": "电脑尚未登录 LibTV，点下方按钮在电脑弹出浏览器完成一次授权即可永久记住。",
+      "fixLabel": "🔑 在电脑弹浏览器登录 LibTV",
+      "fixPrompt": "请调用 libtv_login 在电脑端打开浏览器让我完成一次 LibTV 授权登录，登录成功后自动保存凭证并帮我核对账号与画布。"
     }
   ],
   "studioPanel": {
