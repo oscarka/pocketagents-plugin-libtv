@@ -53,7 +53,10 @@ test('manifests parse cleanly and declare valid studioPanel & hostComponents', (
   assert.equal(pa.studioPanel.uploadTargets.length, 3)
   assert.equal(pa.studioPanel.quickActions.length, 4)
   assert.equal(pa.studioPanel.galleryActions.length, 4)
-  assert.ok(pa.toolSubscriptions.includes('libtv_cli:*'))
+  assert.ok(pa.toolSubscriptions.includes('libtv_read_project'))
+  assert.ok(pa.toolSubscriptions.includes('libtv_list_assets'))
+  assert.ok(!pa.toolSubscriptions.includes('libtv_search_models'))
+  assert.ok(!pa.toolSubscriptions.includes('libtv_download_media'))
   assert.equal(mcp.mcpServers.libtv_cli.command, 'node')
   assert.deepEqual(mcp.mcpServers.libtv_cli.args, ['scripts/libtv-mcp-server.mjs'])
 })
@@ -162,9 +165,10 @@ test('normalizeStatusAndAccount & normalizeProjectsList match PocketAgents telem
       { uuid: 'proj-uuid-1', name: 'EP.02', coverUrl: 'https://cdn.example/cover.jpg' },
     ],
   })
-  assert.equal(projOut.items.length, 1)
-  assert.equal(projOut.items[0].asset_id, 'proj-uuid-1')
-  assert.equal(projOut.items[0].thumbnail_url, 'https://cdn.example/cover.jpg')
+  assert.equal(projOut.projects.length, 1)
+  assert.equal(projOut.projects[0].project_id, 'proj-uuid-1')
+  assert.equal(projOut.projects[0].cover_url, 'https://cdn.example/cover.jpg')
+  assert.equal(projOut.items, undefined)
 })
 
 test('dispatchToolCall handles status, upload, create_video, video_final, and resolveProjectUuid with mocked runner', async () => {
@@ -267,6 +271,34 @@ test('dispatchToolCall handles status, upload, create_video, video_final, and re
   assert.equal(hydratedImg.items[0].media_url, 'https://cdn.example/hydrated.png')
   assert.equal(hydratedImg.items[0].width, 2048)
   assert.equal(hydratedImg.items[0].height, 1152)
+
+  // Ensure non-asset tools (search_models, download_media, prepared run=false node) NEVER emit items[]
+  const catalogRunner = async args => {
+    if (args[0] === 'model' && args[1] === 'search') {
+      return { ok: true, data: { matches: [{ modelKey: 'lib-image-2.6-s', modelName: 'Lib Image 2.6 Pro', icon: 'https://cdn.example/logo.png' }] } }
+    }
+    if (args[0] === 'download') {
+      return { ok: true, data: '/tmp/test.png\n' }
+    }
+    if (args[0] === 'node' && args[1] === 'create') {
+      return { ok: true, data: { nodeKey: 'i-draft-only', nodeType: 'image' } }
+    }
+    return { ok: true, data: {} }
+  }
+  const searchOut = await dispatchToolCall('libtv_search_models', { type: 'image' }, { runner: catalogRunner })
+  assert.equal(searchOut.ok, true)
+  assert.equal(searchOut.models.length, 1)
+  assert.equal(searchOut.items, undefined)
+
+  const dlOut = await dispatchToolCall('libtv_download_media', { project_id: 'p-12345678', node: 'i-1', watermark: false }, { runner: catalogRunner })
+  assert.equal(dlOut.ok, true)
+  assert.equal(dlOut.files.length, 1)
+  assert.equal(dlOut.items, undefined)
+
+  const stagedOut = await dispatchToolCall('libtv_create_image', { project_id: 'p-12345678', prompt: 'draft', run: false }, { runner: catalogRunner })
+  assert.equal(stagedOut.ok, true)
+  assert.equal(stagedOut.status, 'prepared')
+  assert.equal(stagedOut.items, undefined)
 })
 
 test('MCP JSON-RPC handler & stdio process support NDJSON initialize + tools/list', async () => {

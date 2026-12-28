@@ -10,22 +10,16 @@
   "repository": "https://github.com/oscarka/pocketagents-plugin-libtv",
   "description": "手机端 LibTV 可视化创作工作台：Seedance 2.6/2.5 与 Kling 4.5 参数选型、手机图片/MP4/音频原生直传画布、16:9 成片预览、样片升 1080p/4K 与 Topaz 超分，通过零依赖 CLI MCP 桥自动复用本机登录态。",
   "toolSubscriptions": [
-    "libtv_cli",
-    "libtv_cli:*",
-    "libtv:*",
     "libtv_status",
-    "libtv_list_projects",
     "libtv_create_project",
     "libtv_read_project",
     "libtv_list_assets",
-    "libtv_search_models",
     "libtv_get_model",
     "libtv_upload_media",
     "libtv_create_image",
     "libtv_create_video",
     "libtv_video_final",
-    "libtv_video_hd",
-    "libtv_download_media"
+    "libtv_video_hd"
   ],
   "companionAntigravityPlugin": {
     "dir": "libtv",

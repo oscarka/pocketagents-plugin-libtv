@@ -365,7 +365,9 @@ export async function dispatchToolCall(toolName, rawArgs = {}, deps = {}) {
     const limit = Math.min(isAssetMode ? 16 : 12, Math.max(1, Number(args.limit) || (isAssetMode ? 10 : 6)))
     const picked = ordered.slice(0, limit)
     const items = await hydrateNodes(picked, projectId, { asAsset: isAssetMode, runner, env, cwd })
-    const usable = isAssetMode ? items : items.filter(it => Boolean(it.media_url))
+    const usable = isAssetMode
+      ? items.filter(it => Boolean(it.thumbnail_url || (it.width && it.width > 0)))
+      : items.filter(it => Boolean(it.media_url))
 
     return {
       ok: true,
@@ -397,19 +399,12 @@ export async function dispatchToolCall(toolName, rawArgs = {}, deps = {}) {
     const res = await runner(cliArgs, { cwd, env, timeoutMs: 25_000 })
     if (!res.ok) return { ok: false, tool: toolName, status: 'error', error: res.error }
     const matches = Array.isArray(res.data?.matches) ? res.data.matches : []
-    const items = matches.slice(0, 12).map(m => ({
-      asset_id: String(m.modelKey || m.modelName || ''),
-      name: `${String(m.modelName || m.modelKey || '').trim()}${Array.isArray(m.labels) && m.labels.length ? ` [${m.labels.join('/')}]` : ''}`,
-      type,
-      ...(m.icon ? { thumbnail_url: String(m.icon) } : {}),
-      path: String(m.description || '').slice(0, 120),
-    }))
+    // Intentionally omit `items[]` so model brand icons never pollute PocketAgents' Reference Asset Picker.
     return {
       ok: true,
       tool: toolName,
       status: 'ok',
       count: matches.length,
-      items,
       models: matches.slice(0, 20).map(m => ({
         modelKey: m.modelKey,
         modelName: String(m.modelName || '').trim(),
@@ -744,6 +739,7 @@ export async function dispatchToolCall(toolName, rawArgs = {}, deps = {}) {
     const res = await runner(cliArgs, { cwd, env, timeoutMs: 180_000, parseJson: false })
     if (!res.ok) return { ok: false, tool: toolName, status: 'error', error: res.error }
     const files = String(res.data || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    // Intentionally omit `items[]` so local file paths without thumbs never pollute the Reference Asset Picker.
     return {
       ok: true,
       tool: toolName,
@@ -751,7 +747,7 @@ export async function dispatchToolCall(toolName, rawArgs = {}, deps = {}) {
       project_id: projectId,
       project_url: buildCanvasUrl(projectId),
       count: files.length,
-      items: files.map(p => ({ asset_id: basename(p), name: basename(p), path: p, type: 'file' })),
+      files: files.map(p => ({ name: basename(p), path: p })),
       summary: files.length > 0
         ? `✅ 已下载 ${files.length} 个文件到本地：${files.join(', ')}`
         : '下载完成但未返回文件路径。',
