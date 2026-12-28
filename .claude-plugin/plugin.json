@@ -1,0 +1,23 @@
+{
+  "name": "pocketagents-plugin-libtv",
+  "version": "0.1.0",
+  "description": "PocketAgents plugin for LibTV Studio (also works with Claude Code, Antigravity & Codex) — zero-dependency LibTV CLI MCP bridge + native MP4/image upload + Seedance 2.6 / Kling 4.5 production SOP.",
+  "author": {
+    "name": "oscarka",
+    "url": "https://github.com/oscarka"
+  },
+  "homepage": "https://github.com/oscarka/pocketagents-plugin-libtv",
+  "repository": "https://github.com/oscarka/pocketagents-plugin-libtv",
+  "license": "MIT",
+  "keywords": [
+    "pocketagents-plugin",
+    "libtv",
+    "pocketagents",
+    "mcp",
+    "ai-video",
+    "seedance",
+    "kling"
+  ],
+  "skills": "./skills",
+  "mcpServers": "./.claude-plugin/mcp.json"
+}

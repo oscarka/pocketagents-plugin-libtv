@@ -1,0 +1,59 @@
+{
+  "name": "pocketagents-plugin-libtv",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "PocketAgents Creative & Media plugin for LibTV Studio — mobile parameter/asset/gallery Studio drawer, zero-dependency LibTV CLI MCP bridge, native image/MP4/audio upload, and Seedance 2.6/2.5 + Kling 4.5 production workflows for Antigravity, Claude Code & Codex.",
+  "author": {
+    "name": "oscarka",
+    "url": "https://github.com/oscarka"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/oscarka/pocketagents-plugin-libtv"
+  },
+  "homepage": "https://github.com/oscarka/pocketagents-plugin-libtv",
+  "bin": {
+    "pocketagents-plugin-libtv": "scripts/cli.mjs",
+    "libtv-remote": "scripts/cli.mjs"
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "README.zh-CN.md",
+    "pocketagents-plugin.json",
+    "plugin.json",
+    "mcp_config.json",
+    ".claude-plugin/**/*",
+    ".codex-plugin/**/*",
+    ".agents/plugins/**/*",
+    "assets/logo.svg",
+    "skills/**/*",
+    "lib/**/*",
+    "scripts/**/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "setup": "node scripts/cli.mjs setup",
+    "login": "node scripts/cli.mjs login",
+    "status": "node scripts/cli.mjs status",
+    "doctor": "node scripts/cli.mjs doctor",
+    "panel": "node scripts/cli.mjs panel",
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "pocketagents-plugin",
+    "libtv",
+    "liblib",
+    "pocketagents",
+    "mcp",
+    "antigravity-plugin",
+    "claude-code-plugin",
+    "codex-plugin",
+    "seedance",
+    "kling",
+    "ai-video"
+  ]
+}

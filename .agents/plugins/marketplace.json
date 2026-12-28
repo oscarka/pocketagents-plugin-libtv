@@ -1,0 +1,20 @@
+{
+  "name": "pocketagents-plugin-libtv",
+  "interface": {
+    "displayName": "LibTV Studio"
+  },
+  "plugins": [
+    {
+      "name": "pocketagents-plugin-libtv",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Creative & Media"
+    }
+  ]
+}

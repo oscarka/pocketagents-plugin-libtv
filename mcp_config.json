@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "libtv_cli": {
+      "command": "node",
+      "args": [
+        "scripts/libtv-mcp-server.mjs"
+      ],
+      "timeoutSeconds": 600
+    }
+  }
+}

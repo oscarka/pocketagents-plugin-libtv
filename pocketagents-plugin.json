@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "id": "libtv",
+  "name": "LibTV Studio",
+  "shortLabel": "📺 LibTV",
+  "icon": "📺",
+  "version": "0.1.0",
+  "author": "oscarka",
+  "homepage": "https://github.com/oscarka/pocketagents-plugin-libtv",
+  "repository": "https://github.com/oscarka/pocketagents-plugin-libtv",
+  "description": "手机端 LibTV 可视化创作工作台：Seedance 2.6/2.5 与 Kling 4.5 参数选型、手机图片/MP4/音频原生直传画布、16:9 成片预览、样片升 1080p/4K 与 Topaz 超分，通过零依赖 CLI MCP 桥自动复用本机登录态。",
+  "toolSubscriptions": [
+    "libtv_cli",
+    "libtv_cli:*",
+    "libtv:*",
+    "libtv_status",
+    "libtv_list_projects",
+    "libtv_create_project",
+    "libtv_read_project",
+    "libtv_list_assets",
+    "libtv_search_models",
+    "libtv_get_model",
+    "libtv_upload_media",
+    "libtv_create_image",
+    "libtv_create_video",
+    "libtv_video_final",
+    "libtv_video_hd",
+    "libtv_download_media"
+  ],
+  "companionAntigravityPlugin": {
+    "dir": "libtv",
+    "description": "同步安装 LibTV Studio 制片技能、官方 CLI 手册与零依赖本地 CLI MCP 桥接服务到电脑端"
+  },
+  "hostComponents": [
+    {
+      "id": "libtv-cli-mcp-bridge",
+      "name": "LibTV CLI 零依赖本地 MCP 桥接组件",
+      "entry": "scripts/libtv-mcp-server.mjs",
+      "purpose": "封装官方 ~/.libtv/libtv CLI 为 13 个精炼 MCP 工具（原生图片/MP4/音频上传、生图、生视频、样片转正片、Topaz 超分），直接复用本机 ~/.libtv/credentials.json 并输出 PocketAgents 原生遥测结构"
+    }
+  ],
+  "studioPanel": {
+    "title": "LibTV 创作工作台",
+    "subtitle": "Seedance 2.6 / Kling 4.5 参数选型 · 原生素材直传 · 画布同步（经电脑端 LibTV CLI MCP 执行）",
+    "showBalanceBanner": false,
+    "currencyUnit": "积分",
+    "supportsAssetLibrary": true,
+    "supportsAttachmentUpload": true,
+    "modes": [
+      {
+        "id": "video",
+        "label": "🎬 生成视频",
+        "quoteLabel": "📋 先核对模型与画布（不提交）",
+        "executeLabel": "🚀 确认参数并生成视频",
+        "fields": [
+          {
+            "key": "model",
+            "label": "视频模型",
+            "type": "select",
+            "default": "Seedance 2.6 Flash",
+            "options": [
+              { "value": "Seedance 2.6 Flash", "label": "Seedance 2.6 Flash（480p/1080p 快出）" },
+              { "value": "Seedance 2.6", "label": "Seedance 2.6（旗舰 4K）" },
+              { "value": "Seedance 2.5（样片模式）", "label": "Seedance 2.5 样片（480p 可升正片）" },
+              { "value": "Seedance 2.5", "label": "Seedance 2.5（30s 音画同步）" },
+              { "value": "Kling 4.5 Preview", "label": "Kling 4.5 Preview（动漫 SOTA）" }
+            ]
+          },
+          {
+            "key": "resolution",
+            "label": "清晰度",
+            "type": "select",
+            "default": "720p",
+            "options": [
+              { "value": "480p", "label": "480p 小样" },
+              { "value": "720p", "label": "720p 标准" },
+              { "value": "1080p", "label": "1080p 高清" },
+              { "value": "4k", "label": "4K 超清" }
+            ]
+          },
+          {
+            "key": "aspect_ratio",
+            "label": "画幅比例",
+            "type": "select",
+            "default": "16:9",
+            "options": [
+              { "value": "16:9", "label": "16:9 横屏" },
+              { "value": "9:16", "label": "9:16 竖屏" },
+              { "value": "1:1", "label": "1:1 方形" },
+              { "value": "3:4", "label": "3:4 竖图" },
+              { "value": "adaptive", "label": "Auto 自适应" }
+            ]
+          },
+          {
+            "key": "duration",
+            "label": "时长（秒）",
+            "type": "select",
+            "default": "5",
+            "options": [
+              { "value": "5", "label": "5s" },
+              { "value": "10", "label": "10s" },
+              { "value": "15", "label": "15s" },
+              { "value": "30", "label": "30s" }
+            ]
+          },
+          {
+            "key": "generate_audio",
+            "label": "🔊 生成原生配乐与音效",
+            "type": "toggle",
+            "default": true
+          }
+        ],
+        "quotePromptTemplate": "请先调用 LibTV libtv_status 和 libtv_get_model 核对以下视频方案的目标画布、会员状态与模型参数兼容性（先不要提交扣积分生成）：\n- 模式：{mode_label}\n- 模型：{model}\n- 清晰度：{resolution}\n- 画幅：{aspect_ratio}\n- 时长：{duration}s\n- 原生音效：{generate_audio}\n- 参考素材节点：{assets}\n- 提示词：{prompt}",
+        "executePromptTemplate": "我已确认参数，请立即调用 LibTV libtv_create_video（run=true）在目标画布创建视频节点并等待生成完成返回观看链接：\n- 模型：{model}\n- 清晰度：{resolution}\n- 画幅：{aspect_ratio}\n- 时长：{duration}s\n- 原生音效：{generate_audio}\n- 参考素材节点：{assets}\n- 提示词：{prompt}"
+      },
+      {
+        "id": "image",
+        "label": "🖼️ 生成图片 / 分镜图",
+        "quoteLabel": "📋 先核对模型与画布（不提交）",
+        "executeLabel": "🚀 确认参数并生成图片",
+        "fields": [
+          {
+            "key": "model",
+            "label": "出图模型",
+            "type": "select",
+            "default": "Lib Image 2.6 Pro",
+            "options": [
+              { "value": "Lib Image 2.6 Pro", "label": "Lib Image 2.6 Pro（旗舰）" },
+              { "value": "Lib Image 2.6 Fast", "label": "Lib Image 2.6 Fast（快速）" },
+              { "value": "Seedream 5.5", "label": "Seedream 5.5" },
+              { "value": "Kling Image 4.0", "label": "Kling Image 4.0" },
+              { "value": "General Image 3", "label": "General Image 3" }
+            ]
+          },
+          {
+            "key": "resolution",
+            "label": "分辨率",
+            "type": "select",
+            "default": "2K",
+            "options": [
+              { "value": "1K", "label": "1K 快速" },
+              { "value": "2K", "label": "2K 高清" },
+              { "value": "4K", "label": "4K 超清" }
+            ]
+          },
+          {
+            "key": "aspect_ratio",
+            "label": "画幅比例",
+            "type": "select",
+            "default": "16:9",
+            "options": [
+              { "value": "16:9", "label": "16:9 横屏" },
+              { "value": "9:16", "label": "9:16 竖屏" },
+              { "value": "1:1", "label": "1:1 方形" },
+              { "value": "3:4", "label": "3:4 竖图" },
+              { "value": "4:3", "label": "4:3 横图" }
+            ]
+          },
+          {
+            "key": "quality",
+            "label": "画质档位",
+            "type": "select",
+            "default": "high",
+            "options": [
+              { "value": "medium", "label": "标准" },
+              { "value": "high", "label": "高画质" },
+              { "value": "xhigh", "label": "超高画质" }
+            ]
+          }
+        ],
+        "quotePromptTemplate": "请先调用 LibTV libtv_status 和 libtv_get_model 核对以下出图方案的目标画布与模型参数兼容性（先不要提交扣积分生成）：\n- 模型：{model}\n- 分辨率：{resolution}\n- 画幅：{aspect_ratio}\n- 画质：{quality}\n- 参考素材节点：{assets}\n- 提示词：{prompt}",
+        "executePromptTemplate": "我已确认参数，请立即调用 LibTV libtv_create_image（run=true）生成图片并返回高清预览链接：\n- 模型：{model}\n- 分辨率：{resolution}\n- 画幅：{aspect_ratio}\n- 画质：{quality}\n- 参考素材节点：{assets}\n- 提示词：{prompt}"
+      }
+    ],
+    "uploadTargets": [
+      {
+        "id": "image_ref",
+        "label": "🖼️ 传参考图到画布",
+        "accept": "image/*",
+        "defaultFolder": "参考素材",
+        "promptTemplate": "请调用 LibTV libtv_upload_media（type=image）把我刚从手机发来的图片「{filename}」原生上传到当前 LibTV 画布（如指定了分组「{folder}」且存在则挂入该分组），完成后返回 nodeKey 与预览信息供本次创作直接引用。"
+      },
+      {
+        "id": "video_ref",
+        "label": "🎞️ 传 MP4 到画布（原生直传）",
+        "accept": "video/mp4,video/quicktime,.mp4,.mov",
+        "defaultFolder": "参考素材",
+        "promptTemplate": "请调用 LibTV libtv_upload_media（type=video）把我刚从手机发来的视频「{filename}」直接上传为当前 LibTV 画布的视频参考节点（如存在分组「{folder}」则挂入该分组），完成后返回 nodeKey 供视频参考/编辑直接引用。"
+      },
+      {
+        "id": "audio_ref",
+        "label": "🎵 传音频到画布",
+        "accept": "audio/*,.mp3,.wav,.m4a",
+        "defaultFolder": "参考素材",
+        "promptTemplate": "请调用 LibTV libtv_upload_media（type=audio）把我刚发来的音频「{filename}」上传到当前 LibTV 画布，返回 nodeKey 供音频驱动视频直接引用。"
+      }
+    ],
+    "quickActions": [
+      {
+        "id": "status",
+        "label": "👤 查账号与画布",
+        "prompt": "请调用 LibTV libtv_status 和 libtv_list_projects 查看当前登录账号、VIP 套餐以及最近的 LibTV 画布列表。"
+      },
+      {
+        "id": "assets",
+        "label": "📚 同步画布素材",
+        "prompt": "请调用 LibTV libtv_list_assets 同步当前画布里的参考图和参考视频素材列表（便于我在手机面板里点选引用）。"
+      },
+      {
+        "id": "outputs",
+        "label": "🎬 拉取画布成片",
+        "prompt": "请调用 LibTV libtv_read_project 拉取当前画布最近的已生成视频和图片产物预览。"
+      },
+      {
+        "id": "models",
+        "label": "🧠 查可用模型",
+        "prompt": "请调用 LibTV libtv_search_models（type=video）列出当前可用的视频模型与亮点标签。"
+      }
+    ],
+    "galleryActions": [
+      {
+        "id": "final_1080p",
+        "label": "✨ 样片升 1080p",
+        "promptTemplate": "请调用 LibTV libtv_video_final（node={node_id}，project_id={project_id}，resolution=1080p）将样片「{name}」升级为 1080p 正式版并返回成片链接。"
+      },
+      {
+        "id": "final_4k",
+        "label": "💎 样片升 4K",
+        "promptTemplate": "请调用 LibTV libtv_video_final（node={node_id}，project_id={project_id}，resolution=4k）将样片「{name}」升级为 4K 正式版并返回成片链接。"
+      },
+      {
+        "id": "video_hd",
+        "label": "🚀 Topaz 超分高清",
+        "promptTemplate": "请调用 LibTV libtv_video_hd（node={node_id}，project_id={project_id}）对「{name}」执行高清超分处理并返回新节点链接。"
+      },
+      {
+        "id": "download",
+        "label": "⬇️ 下载原片",
+        "promptTemplate": "请调用 LibTV libtv_download_media（node={node_id}，project_id={project_id}，watermark=false）将「{name}」无水印原片下载到电脑本地并告诉我保存路径。"
+      }
+    ]
+  }
+}

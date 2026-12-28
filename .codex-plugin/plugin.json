@@ -1,0 +1,41 @@
+{
+  "name": "pocketagents-plugin-libtv",
+  "version": "0.1.0",
+  "description": "PocketAgents plugin for LibTV Studio — zero-dependency LibTV CLI MCP bridge + native image/MP4/audio upload + PocketAgents mobile studio panel.",
+  "author": {
+    "name": "oscarka",
+    "url": "https://github.com/oscarka"
+  },
+  "homepage": "https://github.com/oscarka/pocketagents-plugin-libtv",
+  "repository": "https://github.com/oscarka/pocketagents-plugin-libtv",
+  "license": "MIT",
+  "keywords": [
+    "pocketagents-plugin",
+    "libtv",
+    "pocketagents",
+    "mcp",
+    "video",
+    "seedance",
+    "kling"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "LibTV Studio",
+    "shortDescription": "PocketAgents LibTV Studio + CLI MCP + native media uploader",
+    "longDescription": "Automate LibTV image and video generation from your phone or any Mac, Windows, or Linux machine — combines a zero-dependency LibTV CLI MCP bridge, native image/MP4/audio uploads, Seedance 2.6 / Kling 4.5 workflows, and the PocketAgents mobile Studio drawer.",
+    "developerName": "oscarka",
+    "category": "Creative & Media",
+    "capabilities": [
+      "Interactive"
+    ],
+    "websiteURL": "https://github.com/oscarka/pocketagents-plugin-libtv",
+    "brandColor": "#07B8DD",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg",
+    "defaultPrompt": [
+      "Check my LibTV account, VIP plan, and recent canvas projects",
+      "Sync assets and recent video outputs from my LibTV canvas",
+      "Upload local reference media to LibTV and generate a Seedance 2.6 video"
+    ]
+  }
+}
